@@ -433,7 +433,7 @@ function squeeze(rgba, width, height) {
       spare = null;
       const zlib = deflateSync(data, SCREEN);
       const bytes = zlib.length + chunks;
-      const cand = { form, data, bytes };
+      const cand = { form, data, zlib, bytes };
       if (finalists.length < 2) {
         finalists.push(cand);
         finalists.sort((a, b) => a.bytes - b.bytes);
@@ -449,6 +449,11 @@ function squeeze(rgba, width, height) {
   let best = null;
   for (const cand of finalists) {
     const chunks = chunkBytes(cand.form);
+    // The screen's own level-6 stream is a candidate too: level 9 is not
+    // guaranteed to beat level 6 on every input, so never drop it.
+    if (best === null || cand.bytes < best.bytes) {
+      best = { form: cand.form, idat: new Uint8Array(cand.zlib.buffer, cand.zlib.byteOffset, cand.zlib.length), bytes: cand.bytes };
+    }
     for (const strategy of [constants.Z_DEFAULT_STRATEGY, constants.Z_FILTERED]) {
       const zlib = deflateSync(cand.data, { level: 9, memLevel: 9, strategy });
       const bytes = zlib.length + chunks;
